@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b2f6b">
-<title>Pixel Panic · Quizmas Game Hub</title>
+<title>Pixel Panic (Levels) · Quizmas Game Hub</title>
 <meta name="description" content="Quizmas Season 3 graphic design game: help Pixel the elf design the perfect poster before the deadline.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -35,7 +35,7 @@
   <div id="globeStage" aria-hidden="true"></div>
   <p class="globe-hint" id="globeHint"><span class="tap-dot"></span>Tap the snow globe to shake it</p>
   <div class="intro" id="intro">
-    <p class="track">Graphic Design Track · Game 2</p>
+    <p class="track">Graphic Design Track · Game 2 · Levels for Basic 1 to SS 3</p>
     <h1 class="pp-title"><span>PIXEL</span><span>PANIC</span></h1>
     <p class="pp-sub">The Perfect Poster Challenge</p>
     <div class="panel intro-card">
@@ -55,11 +55,12 @@
 <section id="entry" class="screen">
   <form class="panel entry-panel" id="entryForm" novalidate>
     <h2>Who's designing?</h2>
-    <p class="muted">Your score is saved to the Quizmas leaderboard.</p>
+    <p class="muted">Type your name and pick your class. Your latest score goes on the scoreboard.</p>
     <label for="playerName">Your name</label>
     <input id="playerName" name="playerName" autocomplete="name" maxlength="40" placeholder="e.g. Ada Okafor" required>
-    <label for="quizmasId">Quizmas ID</label>
-    <input id="quizmasId" name="quizmasId" autocomplete="off" maxlength="20" placeholder="e.g. QZ-1024" required>
+    <label id="gradeLabel">Your class</label>
+    <div class="grade-picker" id="gradePicker" role="group" aria-labelledby="gradeLabel"></div>
+    <p class="band-note" id="bandNote" aria-live="polite"></p>
     <p class="form-error" id="entryError" role="alert"></p>
     <p class="attempt-note" id="attemptNote"></p>
     <button class="btn btn-gold" type="submit">Continue</button>
@@ -87,6 +88,7 @@
     </div>
     <div class="timer" id="timer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="t-bg"/><circle cx="18" cy="18" r="15.5" class="t-fg" id="timerRing"/></svg><b id="timerText">0:45</b></div>
     <button class="icon-btn" id="briefBtn" aria-label="Show the design brief">📋</button>
+    <span class="band-tag" id="bandTag"></span>
     <button class="icon-btn" id="muteBtn" aria-label="Sound on"><span>🔊</span></button>
   </header>
   <div class="play">
@@ -135,7 +137,8 @@
       <p class="save-status" id="saveStatus"></p>
       <div class="results-actions">
         <button class="btn btn-gold" id="badgeBtn">Download my Design Badge</button>
-        <button class="btn btn-ghost" id="againBtn">Play again (practice)</button>
+        <button class="btn btn-sky" id="boardBtn">🏆 Scoreboard</button>
+        <button class="btn btn-ghost" id="againBtn">Play again</button>
       </div>
     </div>
   </div>

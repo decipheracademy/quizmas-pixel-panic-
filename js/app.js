@@ -9,10 +9,13 @@ import {
 import { fontScore, hierarchyScore, colourScore, readability, colourWheelNote, relevanceScore, arrangementScore, level, feedback } from "./scoring.js";
 import { attemptsSoFar, registerAttempt, saveResult, flush, normaliseId } from "./storage.js";
 import { burst, confetti, makeBadge } from "./fx.js";
+import { openScoreboard } from "./scoreboard.js";
+import { renderGradePicker, bandOf, timeFactor } from "./grades.js";
+import { SETTINGS } from "./bands.js";
 
 const CFG = window.PP_CONFIG;
 const PARAMS = new URLSearchParams(location.search);
-if (PARAMS.get("fast") === "1") CFG.CHALLENGE_TIME = { 1: 4, 2: 4, 3: 4, 4: 4 };
+const FAST = PARAMS.get("fast") === "1";
 const gsap = window.gsap;
 const $ = (id) => document.getElementById(id);
 const sfx = audio.sfx;
@@ -22,7 +25,31 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const S = {
   player: null, attempt: 0, official: false, briefIndex: -1,
   st: null, posterEl: null, scale: 1, scores: {}, times: {}, startedAt: 0, order: null, result: null,
+  grade: null, band: null,
 };
+// Settings for the student's band, and challenge times adjusted for their class.
+const B = () => SETTINGS[S.band.key];
+const challengeTime = (n) => (FAST ? 4 : Math.round(B().time[n] * timeFactor(S.grade)));
+// Which fonts and colours each band chooses from (fewer, clearer choices for younger classes).
+function headingChoices(brief) {
+  const sorted = [...HEADING_FONTS].sort((a, b) => brief.headingFit[b.key][0] - brief.headingFit[a.key][0]);
+  const n = B().headingChoices;
+  if (n >= sorted.length) return HEADING_FONTS;
+  const worst = sorted[sorted.length - 1];
+  const pickList = n === 3 ? [sorted[0], sorted[2], worst] : [...sorted.slice(0, n - 1), worst];
+  return HEADING_FONTS.filter((f) => pickList.includes(f));
+}
+function paletteChoices(st) {
+  const set = B();
+  const fit = (k) => st.brief.paletteFit[k] ?? 3;
+  const byFit = [...PALETTE_CHOICES].sort((a, b) => fit(b) - fit(a));
+  const byRead = [...PALETTE_CHOICES].sort((a, b) => readability(a).ratio - readability(b).ratio);
+  let list;
+  if (set.paletteCount === 2) list = [byFit[0], byRead[0] === byFit[0] ? byRead[1] : byRead[0]];
+  else if (set.paletteCount === 3) list = [...new Set([byFit[0], byRead[0], byFit[1], byFit[2]])].slice(0, 3);
+  else list = [...PALETTE_CHOICES, ...set.extraPalettes];
+  return PALETTE_CHOICES.concat(set.extraPalettes).filter((k) => list.includes(k));
+}
 window.__PP = S; // used by automated tests
 
 // ---------------------------------------------------------------- basics
@@ -142,20 +169,20 @@ function showGlobe(mod) {
 // ---------------------------------------------------------------- entry
 function setupEntry() {
   const form = $("entryForm"), err = $("entryError"), note = $("attemptNote"), btn = form.querySelector("button");
-  $("quizmasId").addEventListener("input", () => { note.textContent = ""; btn.textContent = "Continue"; });
+  renderGradePicker($("gradePicker"), null, (g) => {
+    S.grade = g;
+    S.band = bandOf(g);
+    err.textContent = "";
+    $("bandNote").innerHTML = `${g.label}: <span class="band-stars">${"★".repeat(S.band.stars)}${"☆".repeat(4 - S.band.stars)}</span> ${S.band.name} level`;
+    sfx.pop();
+  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("playerName").value.trim().replace(/\s+/g, " ");
-    const id = normaliseId($("quizmasId").value);
     if (name.length < 2) { err.textContent = "Please enter your name."; $("playerName").focus(); sfx.wrong(); return; }
-    if (!/^[A-Z0-9-]{3,20}$/.test(id)) { err.textContent = "Please enter your Quizmas ID (letters, numbers and dashes)."; $("quizmasId").focus(); sfx.wrong(); return; }
+    if (!S.grade) { err.textContent = "Please choose your class."; sfx.wrong(); return; }
     err.textContent = "";
-    if (attemptsSoFar(id) > 0 && !note.textContent) {
-      note.textContent = "You've already played Pixel Panic, so this round is practice. Your first score stays as your official score.";
-      btn.textContent = "Continue (practice)";
-      return;
-    }
-    S.player = { name, id };
+    S.player = { name, id: normaliseId(`${name}|${S.grade.id}`) };
     sfx.pop();
     newRound();
   });
@@ -300,6 +327,7 @@ function stopTimer() {
 // ---------------------------------------------------------------- game start
 function startGame() {
   show("game");
+  $("bandTag").innerHTML = `${S.grade.label} · ${S.band.name} <span class="band-stars">${"★".repeat(S.band.stars)}</span>`;
   mountElf($("elfMini"));
   if (!CFG.SHOW_ELF) $("elfMini").style.display = "none";
   $("elfSays").hidden = true;
@@ -315,10 +343,12 @@ async function challenge1() {
   stackTexts(st, ["heading", "sub", "body"], 60, 34);
   draw({ textIds: ["heading", "sub", "body"] });
   gsap.from("#easel", { y: 80, rotation: -4, opacity: 0, duration: 0.7, ease: "back.out(1.4)" });
-  await stageCard(1, "Choose Your Fonts", "Pick a font for the big heading and one for the body text. Serif, sans-serif and display fonts are all there.", "My poster is in boring typewriter font! Help!");
-  const chip = (f, group) => `<button class="chip" data-g="${group}" data-k="${f.key}"><span class="aa" style="font-family:${f.family};font-weight:${f.weight}">Aa</span>${f.label}<span class="tag ${f.cat === "Display" ? "display" : f.cat === "Serif" ? "serif" : ""}">${f.cat}</span></button>`;
-  $("sideBody").innerHTML = `<p class="step-label">Step 1</p><h3 class="step-title">Heading font</h3><div class="chips">${HEADING_FONTS.map((f) => chip(f, "h")).join("")}</div>
-    <p class="step-label" style="margin-top:12px">Step 2</p><h3 class="step-title">Body text font</h3><div class="chips">${BODY_FONTS.map((f) => chip(f, "b")).join("")}</div>`;
+  const set = B();
+  await stageCard(1, "Choose Your Fonts", set.words.c1, "My poster is in boring typewriter font! Help!");
+  const chip = (f, group) => `<button class="chip" data-g="${group}" data-k="${f.key}"><span class="aa" style="font-family:${f.family};font-weight:${f.weight}">Aa</span>${f.label}${set.showFontTypes ? `<span class="tag ${f.cat === "Display" ? "display" : f.cat === "Serif" ? "serif" : ""}">${f.cat}</span>` : ""}</button>`;
+  const bodyList = BODY_FONTS.filter((f) => set.bodyFonts.includes(f.key));
+  $("sideBody").innerHTML = `<p class="step-label">Step 1</p><h3 class="step-title">${S.band.key === "starter" ? "Font for the big title" : "Heading font"}</h3><div class="chips">${headingChoices(st.brief).map((f) => chip(f, "h")).join("")}</div>
+    <p class="step-label" style="margin-top:12px">Step 2</p><h3 class="step-title">${S.band.key === "starter" ? "Font for the small words" : "Body text font"}</h3><div class="chips">${bodyList.map((f) => chip(f, "b")).join("")}</div>`;
   let done = false;
   const ok = actionButton("Lock in my fonts", "btn-gold", () => finish());
   ok.disabled = true;
@@ -346,7 +376,7 @@ async function challenge1() {
     setTimeout(challenge2, 900);
   };
   elfReact("panic", "Quick! Pick fonts that suit the brief!");
-  startTimer(CFG.CHALLENGE_TIME[1], finish);
+  startTimer(challengeTime(1), finish);
 }
 
 // ---------------------------------------------------------------- CHALLENGE 2: text hierarchy
@@ -367,13 +397,16 @@ async function challenge2() {
     for (const id of order) S.posterEl.querySelector(`.pel.text.${id}`).style.top = st.els[id].y + "px";
   };
   redraw();
-  await stageCard(2, "Text Hierarchy", "Put the heading, subheading and body text in order of importance, then size them so the heading stands out and the body is easy to read.", "Oh no! I dropped the text and the sizes got all muddled!");
+  const set = B();
+  await stageCard(2, "Text Hierarchy", set.words.c2, "Oh no! I dropped the text and the sizes got all muddled!");
 
   let selected = "heading";
   const labels = { heading: "Heading", sub: "Subheading", body: "Body text" };
   $("sideBody").innerHTML = `<p class="step-label">Order</p><p class="muted small" style="margin:0 0 8px">Drag the text up or down on the poster.</p>
     <p class="step-label">Size</p><div class="text-pick" id="textPick">${Object.entries(labels).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join("")}</div>
-    <div class="size-row"><span id="sizeLabel"></span><b id="sizeVal"></b><input type="range" id="sizeSlider" min="14" max="96" step="1" aria-label="Text size"></div>
+    ${set.sizeControl === "buttons"
+      ? `<div class="size-row"><span id="sizeLabel"></span><b id="sizeVal"></b></div><div class="size-btns" id="sizeBtns"><button data-v="20">Small</button><button data-v="32">Medium</button><button data-v="64">Big</button></div><input type="range" id="sizeSlider" hidden>`
+      : `<div class="size-row"><span id="sizeLabel"></span><b id="sizeVal"></b><input type="range" id="sizeSlider" min="14" max="96" step="1" aria-label="Text size"></div>`}
     <p class="muted small">The gold numbers show what a reader notices first: 1 = biggest.</p>`;
   const syncPick = () => {
     $("textPick").querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.k === selected));
@@ -389,6 +422,13 @@ async function challenge2() {
     attachDrag();
     syncPick();
   });
+  $("sizeBtns")?.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    st.sizes[selected] = Number(b.dataset.v);
+    redraw();
+    attachDrag();
+    syncPick();
+    sfx.pop();
+  }));
 
   let drag = null;
   const attachDrag = () => {
@@ -431,13 +471,13 @@ async function challenge2() {
     done = true;
     S.times.hierarchy = stopTimer();
     S.order = order;
-    S.scores.hierarchy = hierarchyScore(order, st.sizes);
+    S.scores.hierarchy = hierarchyScore(order, st.sizes, B().hier);
     sfx.chime();
     setTimeout(challenge3, 600);
   };
   actionButton("Done", "btn-gold", finish);
   elfReact("panic", "Which text should people read first?");
-  startTimer(CFG.CHALLENGE_TIME[2], finish);
+  startTimer(challengeTime(2), finish);
 }
 
 // ---------------------------------------------------------------- CHALLENGE 3: colour match
@@ -447,13 +487,14 @@ async function challenge3() {
   const st = S.st;
   const redraw = () => { draw({ textIds: ["heading", "sub", "body"] }); stackTexts(st, S.order, 50, 30); draw({ textIds: ["heading", "sub", "body"] }); };
   redraw();
-  await stageCard(3, "Colour Match", "Choose the colour combination that is easy to read and suits the mood of the event.", "Everything is grey! Give it some colour!");
-  $("sideBody").innerHTML = `<div class="chips">${PALETTE_CHOICES.map((k) => {
+  const set = B();
+  await stageCard(3, "Colour Match", set.words.c3, "Everything is grey! Give it some colour!");
+  $("sideBody").innerHTML = `<div class="chips">${paletteChoices(st).map((k) => {
     const p = PALETTES[k];
     return `<button class="chip" data-k="${k}"><span class="swatch"><i style="background:${p.bg}"></i><i style="background:${p.heading}"></i><i style="background:${p.text}"></i></span>${p.name}</button>`;
   }).join("")}</div>
-  <div style="margin-top:12px"><div class="meter-row"><span>Readability</span><span id="readLabel">Not chosen</span></div><div class="meter"><i id="readBar"></i></div></div>
-  <div class="wheel-row"><div class="wheel" id="wheel"><div class="lineconn" id="wLine"></div><div class="dot" id="wA"></div><div class="dot" id="wB"></div></div><p class="wheel-note" id="wheelNote">Pick a combination to see it on the colour wheel.</p></div>`;
+  <div style="margin-top:12px"${set.meter ? "" : " hidden"}><div class="meter-row"><span>Readability</span><span id="readLabel">Not chosen</span></div><div class="meter"><i id="readBar"></i></div></div>
+  <div class="wheel-row"${set.wheel ? "" : " hidden"}><div class="wheel" id="wheel"><div class="lineconn" id="wLine"></div><div class="dot" id="wA"></div><div class="dot" id="wB"></div></div><p class="wheel-note" id="wheelNote">Pick a combination to see it on the colour wheel.</p></div>`;
   const ok = actionButton("Use these colours", "btn-gold", () => finish());
   ok.disabled = true;
   const placeDot = (dot, hue) => {
@@ -484,12 +525,12 @@ async function challenge3() {
     if (done) return;
     done = true;
     S.times.colours = stopTimer();
-    S.scores.colours = colourScore(st);
+    S.scores.colours = colourScore(st, B().readStrict);
     sfx.chime();
     setTimeout(challenge4, 600);
   };
   elfReact("panic", "Which colours fit the mood?");
-  startTimer(CFG.CHALLENGE_TIME[3], finish);
+  startTimer(challengeTime(3), finish);
 }
 
 // ---------------------------------------------------------------- CHALLENGE 4: complete the poster
@@ -503,14 +544,24 @@ async function challenge4() {
   stackTexts(st, order, 44, 28);
   const redraw = () => { draw({ editing: true }); attach(); markSelected(); };
   draw({ editing: true });
-  await stageCard(4, "Complete the Poster", "Add images and icons that match the brief. Arrange everything so it's easy to read, with nothing overlapping the text.", "Last step! Make it look amazing!");
+  const set = B();
+  await stageCard(4, "Complete the Poster", set.words.c4, "Last step! Make it look amazing!");
+  // Younger classes get a shorter tray: everything that fits the brief plus a few that don't.
+  const rel = [...st.brief.relevant.images, ...st.brief.relevant.icons, "calendar", "pin", "clock"];
+  const trayFor = (t) => {
+    const keys = TRAY[t];
+    if (t === "shape" || set.trayIrrelevant >= 99) return keys;
+    const good = keys.filter((k) => rel.includes(k));
+    const other = keys.filter((k) => !rel.includes(k)).slice(0, set.trayIrrelevant);
+    return keys.filter((k) => good.includes(k) || other.includes(k));
+  };
 
   let tab = "image", selected = null, uid = 0;
   $("sideBody").innerHTML = `<div class="tabs" role="tablist">
       <button class="tab on" data-t="image" role="tab">Images</button><button class="tab" data-t="icon" role="tab">Icons</button><button class="tab" data-t="shape" role="tab">Shapes</button>
     </div><div class="tray" id="tray"></div><div id="selTools"></div>`;
   const renderTray = () => {
-    $("tray").innerHTML = TRAY[tab].map((k) => {
+    $("tray").innerHTML = trayFor(tab).map((k) => {
       const n = st.items.filter((i) => i.key === k).length;
       return `<button class="tray-item" data-k="${k}" aria-label="Add ${ITEMS[k].name}" title="${ITEMS[k].name}" style="color:${PALETTES[st.palette].accent}">${ITEMS[k].svg}${n ? `<span class="count">${n}</span>` : ""}</button>`;
     }).join("");
@@ -585,7 +636,7 @@ async function challenge4() {
       let x = pt.x - drag.dx, y = pt.y - drag.dy;
       x = Math.max(-m.w * 0.5, Math.min(W - m.w * 0.5, x));
       y = Math.max(-m.h * 0.5, Math.min(H - m.h * 0.5, y));
-      const snapped = Math.abs(x + m.w / 2 - W / 2) < 12;
+      const snapped = Math.abs(x + m.w / 2 - W / 2) < set.snap;
       if (snapped) x = W / 2 - m.w / 2;
       guide.classList.toggle("on", snapped);
       m.x = Math.round(x); m.y = Math.round(y);
@@ -611,13 +662,13 @@ async function challenge4() {
     S.times.poster = stopTimer();
     selected = null;
     S.scores.images = relevanceScore(st);
-    S.scores.arrangement = arrangementScore(st);
+    S.scores.arrangement = arrangementScore(st, B().arr);
     sfx.sparkle();
     setTimeout(finishGame, 500);
   };
   actionButton("Finish poster ✨", "btn-gold", finish);
   elfReact("panic", "Add pictures that match the brief!");
-  startTimer(CFG.CHALLENGE_TIME[4], finish);
+  startTimer(challengeTime(4), finish);
 }
 
 // ---------------------------------------------------------------- results
@@ -636,15 +687,17 @@ async function finishGame() {
   S.result = {
     timestamp: new Date().toISOString(),
     name: S.player.name,
-    quizmasId: S.player.id,
     game: CFG.GAME_ID,
     gameName: CFG.GAME_NAME,
     attempt: S.attempt,
     official: S.official,
+    grade: S.grade.label,
+    gradeNumber: S.grade.n,
+    band: S.band.name,
     score: total,
     maxScore: 100,
     level: lvl,
-    breakdown: `Fonts ${parts.fonts}/20 · Hierarchy ${parts.hierarchy}/20 · Colours ${parts.colours}/20 · Images ${parts.images}/20 · Arrangement ${parts.arrangement}/20`,
+    breakdown: `${S.grade.label} (${S.band.name}) · Fonts ${parts.fonts}/20 · Hierarchy ${parts.hierarchy}/20 · Colours ${parts.colours}/20 · Images ${parts.images}/20 · Arrangement ${parts.arrangement}/20`,
     progress: `${strong}/5 areas strong`,
     fontsScore: parts.fonts, hierarchyScore: parts.hierarchy, coloursScore: parts.colours, imagesScore: parts.images, arrangementScore: parts.arrangement,
     brief: st.brief.key,
@@ -658,9 +711,7 @@ async function finishGame() {
   };
   showResults(S.result, parts, fb);
   const status = await saveResult(S.result);
-  $("saveStatus").textContent = !S.official
-    ? (status === "sent" ? "Practice round saved (not your official score)." : "Practice round recorded on this device.")
-    : status === "sent" ? "✓ Official score saved to Quizmas." : status === "queued" ? "✓ Score saved on this device. It will be sent to Quizmas automatically." : "✓ Saved on this device. It will upload when you're back online.";
+  $("saveStatus").textContent = status === "sent" ? "✓ Score saved! Tap 🏆 Scoreboard to see your position." : status === "queued" ? "✓ Score saved on this device. It will be sent to Quizmas automatically." : "✓ Saved on this device. It will upload when you're back online.";
 }
 
 function buildBulbs() {
@@ -683,7 +734,7 @@ function showResults(rec, parts, fb) {
   const first = rec.name.split(" ")[0];
   $("resultsName").textContent = rec.score >= 75 ? `Amazing poster, ${first}!` : rec.score >= 55 ? `Nice work, ${first}!` : `Good effort, ${first}!`;
   $("levelText").textContent = rec.level;
-  $("attemptTag").textContent = S.official ? "OFFICIAL SCORE" : `PRACTICE ROUND ${S.attempt - 1} · NOT COUNTED`;
+  $("attemptTag").textContent = `ROUND ${S.attempt} · ${rec.grade} · ${rec.band.toUpperCase()} LEVEL`;
   const rows = [["Font choice", parts.fonts], ["Text hierarchy", parts.hierarchy], ["Colour match", parts.colours], ["Images & icons", parts.images], ["Arrangement & readability", parts.arrangement]];
   $("breakdown").innerHTML = rows.map(([t, v]) => `<div class="bd-row"><span>${t}</span><b>${v} / 20</b><div class="bd-bar"><i data-w="${(v / 20) * 100}"></i></div></div>`).join("")
     + `<p class="muted small">Time: ${Math.floor(rec.totalSeconds / 60)}m ${rec.totalSeconds % 60}s</p>`;
@@ -727,7 +778,7 @@ function countUp(score) {
 async function downloadBadge() {
   const r = S.result;
   const blob = await makeBadge({
-    name: r.name, id: r.quizmasId, score: r.score, level: r.level, gameName: CFG.GAME_NAME,
+    name: r.name, id: r.grade, score: r.score, level: r.level, gameName: CFG.GAME_NAME,
     date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), official: r.official,
   });
   const url = URL.createObjectURL(blob);
@@ -763,6 +814,7 @@ function boot() {
   });
   $("skipBrief").addEventListener("click", () => { briefRun++; startGame(); });
   $("againBtn").addEventListener("click", () => { sfx.pop(); newRound(); });
+  $("boardBtn").addEventListener("click", () => { sfx.pop(); openScoreboard({ name: S.player && S.player.name, grade: S.grade, game: CFG.GAME_ID }); });
   $("badgeBtn").addEventListener("click", downloadBadge);
   $("briefBtn").addEventListener("click", showBriefOverlay);
   $("muteBtn").addEventListener("click", () => {

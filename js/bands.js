@@ -1,0 +1,68 @@
+// Pixel Panic · what changes at each difficulty band.
+// starter = Basic 1–3, explorer = Basic 4–6, designer = JSS 1–3 (the original game), pro = SS 1–3.
+export const SETTINGS = {
+  starter: {
+    time: { 1: 70, 2: 100, 3: 60, 4: 180 },
+    headingChoices: 3, bodyFonts: ["nunito", "pacifico"], showFontTypes: false,
+    sizeControl: "buttons",
+    hier: { headRatio: [1.25, 1.1], subRatio: 1.05, body: [[16, 40], [12, 48]] },
+    paletteCount: 2, extraPalettes: [], meter: true, wheel: false, readStrict: false,
+    trayIrrelevant: 2,
+    arr: { overlapArea: 30000, outsideArea: 20000, headTop: 260, alignTol: 30, alignFall: 120, maxItemsClean: 7 },
+    snap: 24,
+    words: {
+      c1: "Pick a font for the big title and one for the small words. Choose fonts that match the poster.",
+      c2: "Put the words in order: title first. Then make the title BIG and the small words small.",
+      c3: "Pick the colours that are easy to read.",
+      c4: "Add pictures that match the poster. Keep them away from the words.",
+    },
+  },
+  explorer: {
+    time: { 1: 55, 2: 90, 3: 55, 4: 150 },
+    headingChoices: 4, bodyFonts: ["merriweather", "nunito", "pacifico"], showFontTypes: true,
+    sizeControl: "slider",
+    hier: { headRatio: [1.3, 1.1], subRatio: 1.02, body: [[16, 34], [14, 42]] },
+    paletteCount: 3, extraPalettes: [], meter: true, wheel: true, readStrict: false,
+    trayIrrelevant: 4,
+    arr: { overlapArea: 22000, outsideArea: 14000, headTop: 210, alignTol: 20, alignFall: 90, maxItemsClean: 6 },
+    snap: 16,
+    words: {
+      c1: "Pick a font for the heading and one for the body text. Think about the mood of the event.",
+      c2: "Put the heading, subheading and body text in order of importance, then size them so the heading stands out.",
+      c3: "Choose the colours that are easy to read and suit the mood of the event.",
+      c4: "Add images and icons that match the brief. Keep everything tidy, with nothing covering the text.",
+    },
+  },
+  designer: {
+    time: { 1: 45, 2: 75, 3: 45, 4: 120 },
+    headingChoices: 5, bodyFonts: ["merriweather", "nunito", "pacifico", "bungee"], showFontTypes: true,
+    sizeControl: "slider",
+    hier: { headRatio: [1.4, 1.15], subRatio: null, body: [[18, 32], [15, 40]] },
+    paletteCount: 4, extraPalettes: [], meter: true, wheel: true, readStrict: false,
+    trayIrrelevant: 99,
+    arr: { overlapArea: 15000, outsideArea: 10000, headTop: 170, alignTol: 14, alignFall: 60, maxItemsClean: 6 },
+    snap: 12,
+    words: {
+      c1: "Pick a font for the big heading and one for the body text. Serif, sans-serif and display fonts are all there.",
+      c2: "Put the heading, subheading and body text in order of importance, then size them so the heading stands out and the body is easy to read.",
+      c3: "Choose the colour combination that is easy to read and suits the mood of the event.",
+      c4: "Add images and icons that match the brief. Arrange everything so it's easy to read, with nothing overlapping the text.",
+    },
+  },
+  pro: {
+    time: { 1: 35, 2: 60, 3: 35, 4: 100 },
+    headingChoices: 5, bodyFonts: ["merriweather", "nunito", "pacifico", "bungee"], showFontTypes: true,
+    sizeControl: "slider",
+    hier: { headRatio: [1.6, 1.3], subRatio: 1.25, body: [[18, 24], [16, 28]] },
+    paletteCount: 4, extraPalettes: ["tealCoral", "navyIce"], meter: false, wheel: true, readStrict: true,
+    trayIrrelevant: 99,
+    arr: { overlapArea: 6000, outsideArea: 5000, headTop: 130, alignTol: 6, alignFall: 40, maxItemsClean: 5 },
+    snap: 6,
+    words: {
+      c1: "Typography pairing: choose a heading typeface that fits the brief's mood and a body typeface built for readability. Every choice is marked.",
+      c2: "Build a clear typographic scale: heading at least 1.6× the subheading, subheading at least 1.25× the body, body text between 18 and 24 px.",
+      c3: "Choose the palette with the strongest contrast (aim for 7:1) that also fits the mood. No readability meter at Pro level.",
+      c4: "Only brief-relevant imagery. Strict marking: no overlaps, safe margins, a consistent alignment axis and no clutter (5 items or fewer).",
+    },
+  },
+};

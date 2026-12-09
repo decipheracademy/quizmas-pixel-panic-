@@ -13,27 +13,30 @@ export function fontScore(state) {
 }
 
 // 2. Hierarchy: order (8) + heading clearly biggest (4) + subheading bigger than body (4) + body readable (4).
-export function hierarchyScore(order, sizes) {
+const DEFAULT_HIER = { headRatio: [1.4, 1.15], subRatio: null, body: [[18, 32], [15, 40]] };
+export function hierarchyScore(order, sizes, tol = DEFAULT_HIER) {
   let order8 = 0;
   if (order[0] === "heading") order8 += 4;
   if (order.indexOf("sub") < order.indexOf("body")) order8 += 4;
   const ratio = sizes.heading / sizes.sub;
-  const head4 = ratio >= 1.4 ? 4 : ratio >= 1.15 ? 2 : 0;
-  const sub4 = sizes.sub > sizes.body + 1 ? 4 : 0;
-  const body4 = sizes.body >= 18 && sizes.body <= 32 ? 4 : sizes.body >= 15 && sizes.body <= 40 ? 2 : 0;
+  const head4 = ratio >= tol.headRatio[0] ? 4 : ratio >= tol.headRatio[1] ? 2 : 0;
+  const sub4 = (tol.subRatio ? sizes.sub >= sizes.body * tol.subRatio && sizes.sub > sizes.body : sizes.sub > sizes.body + 1) ? 4 : 0;
+  const [good, ok] = tol.body;
+  const body4 = sizes.body >= good[0] && sizes.body <= good[1] ? 4 : sizes.body >= ok[0] && sizes.body <= ok[1] ? 2 : 0;
   return { order: order8, heading: head4, sub: sub4, body: body4, score: order8 + head4 + sub4 + body4 };
 }
 
 // 3. Colours: readability by measured contrast (12) + fits the brief's mood (8).
-export function readability(key) {
+export function readability(key, strict = false) {
   const p = PALETTES[key];
   const worst = Math.min(contrast(p.heading, p.bg), contrast(p.text, p.bg), contrast(p.sub, p.bg));
-  return { ratio: worst, pts: worst >= 4.5 ? 12 : worst >= 3 ? 7 : 2, pct: clamp((worst - 1) / 8, 0, 1) * 100 };
+  const pts = strict ? (worst >= 7 ? 12 : worst >= 4.5 ? 8 : worst >= 3 ? 4 : 0) : (worst >= 4.5 ? 12 : worst >= 3 ? 7 : 2);
+  return { ratio: worst, pts, pct: clamp((worst - 1) / 8, 0, 1) * 100 };
 }
-export function colourScore(state) {
+export function colourScore(state, strict = false) {
   if (!state.palette || state.palette === "draft") return { read: 0, mood: 0, score: 0 };
-  const read = readability(state.palette).pts;
-  const mood = state.brief.paletteFit[state.palette];
+  const read = readability(state.palette, strict).pts;
+  const mood = state.brief.paletteFit[state.palette] ?? 3;
   return { read, mood, score: read + mood };
 }
 export function colourWheelNote(key) {
@@ -57,25 +60,26 @@ export function relevanceScore(state) {
 }
 
 // 5. Arrangement and readability: no overlaps (8), inside margins (4), heading at top (4), text lined up (2), not cluttered (2).
-export function arrangementScore(state) {
+const DEFAULT_ARR = { overlapArea: 15000, outsideArea: 10000, headTop: 170, alignTol: 14, alignFall: 60, maxItemsClean: 6 };
+export function arrangementScore(state, tol = DEFAULT_ARR) {
   const texts = ["heading", "sub", "body", "info"].map((id) => state.els[id]);
   const solid = state.items.filter((i) => ITEMS[i.key].kind !== "shape"); // shapes may sit behind text as backgrounds
   const all = [...texts, ...solid];
   let area = 0;
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) area += overlapArea(all[i], all[j]);
-  const overlap = 8 * clamp(1 - area / 15000, 0, 1);
+  const overlap = 8 * clamp(1 - area / tol.overlapArea, 0, 1);
   let out = 0;
   for (const e of [...texts, ...state.items]) out += outsideArea(e);
-  const margins = 4 * clamp(1 - out / 10000, 0, 1);
+  const margins = 4 * clamp(1 - out / tol.outsideArea, 0, 1);
   const heading = state.els.heading;
   const topMost = texts.every((t) => t === heading || heading.y <= t.y + 2);
-  const head = topMost ? (heading.y <= 170 ? 4 : 2) : 0;
+  const head = topMost ? (heading.y <= tol.headTop ? 4 : 2) : 0;
   const centreDev = Math.max(...texts.map((t) => Math.abs(t.x + t.w / 2 - W / 2)));
   const lefts = texts.map((t) => t.x);
   const dev = Math.min(centreDev, Math.max(...lefts) - Math.min(...lefts));
-  const align = 2 * clamp(1 - Math.max(0, dev - 14) / 60, 0, 1);
+  const align = 2 * clamp(1 - Math.max(0, dev - tol.alignTol) / tol.alignFall, 0, 1);
   const n = state.items.length;
-  const clutter = n <= 6 ? 2 : n <= 8 ? 1 : 0;
+  const clutter = n <= tol.maxItemsClean ? 2 : n <= tol.maxItemsClean + 2 ? 1 : 0;
   // The game stacks the text itself, so arrangement only counts once the student has built the poster.
   if (!state.items.some((i) => ITEMS[i.key].kind !== "shape")) {
     return { overlap: 0, margins: 0, heading: 0, align: 0, clutter: 0, overlapArea: 0, score: 0, empty: true };

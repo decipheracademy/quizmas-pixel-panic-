@@ -88,6 +88,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 .btn:focus-visible, .icon-btn:focus-visible, input:focus-visible, .chip:focus-visible, .tray-item:focus-visible, .tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .btn-gold { background: linear-gradient(180deg, #ffe08a, var(--gold) 45%, var(--gold-deep)); color: #3b2500; box-shadow: 0 6px 0 #a96f0c, 0 14px 30px rgba(246,196,83,.35); }
 .btn-gold:active { box-shadow: 0 2px 0 #a96f0c; transform: translateY(4px); }
+.btn-sky { background: linear-gradient(180deg, #7fd8ff, var(--sky)); color: var(--deep); box-shadow: 0 5px 0 #1d8fc4; }
 .btn-ghost { background: var(--ice); color: var(--navy); }
 .btn-blue { background: var(--blue); color: #fff; box-shadow: 0 5px 0 #0b3f86; }
 .btn[disabled] { opacity: .45; pointer-events: none; }
@@ -127,7 +128,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 .intro-card .btn { width: 100%; }
 
 /* ---------- entry ---------- */
-.entry-panel { width: min(420px, 100%); padding: 28px 26px; display: flex; flex-direction: column; gap: 6px; }
+.entry-panel { width: min(520px, 100%); padding: 24px 24px; display: flex; flex-direction: column; gap: 6px; max-height: 100%; overflow-y: auto; }
 .entry-panel h2 { font-size: 2rem; }
 .entry-panel label { margin-top: 14px; font-weight: 800; font-size: .95rem; }
 .entry-panel input { user-select: text; width: 100%; padding: 14px 16px; border-radius: 14px; font-size: 1.1rem; border: 2px solid var(--line); background: #f6fbff; color: var(--ink); }
@@ -365,3 +366,29 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 }
 
 @media (max-height: 560px) { #skipBrief { display: none; } }
+/* Class picker (Basic 1 – SS 3) */
+.grade-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.grade-group-name { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin-bottom: 4px; }
+.grade-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.grade-group:not(:first-child) .grade-row { grid-template-columns: repeat(3, 1fr); }
+.grade-btn { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px; border-radius: 12px; cursor: pointer; border: 2px solid rgba(127,160,200,.45); background: rgba(127,160,200,.12); color: inherit; font: inherit; line-height: 1.1; transition: background .15s, border-color .15s; }
+.grade-btn b { font-size: .86rem; font-weight: 800; white-space: nowrap; }
+.grade-btn small { font-size: .66rem; opacity: .75; }
+.grade-btn.sel { border-color: var(--gold, #f6c453); background: var(--gold, #f6c453); color: #3b2500; }
+.grade-btn:focus-visible { outline: 3px solid var(--gold, #f6c453); outline-offset: 2px; }
+.band-note { margin: 6px 0 0; font-weight: 800; font-size: .9rem; min-height: 1.3em; }
+.band-stars { color: var(--gold, #f6c453); letter-spacing: 2px; }
+.band-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(246,196,83,.18); border: 1px solid rgba(246,196,83,.6); font-weight: 800; font-size: .8rem; }
+@media (max-width: 460px) {
+  .grade-row { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* Levels version additions */
+#entry { align-items: safe center; overflow-y: auto; }
+.band-tag { white-space: nowrap; }
+.size-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 8px; }
+.size-btns button { border: 2px solid rgba(11,47,107,.25); background: #fff; border-radius: 12px; padding: 10px 4px; font-weight: 800; cursor: pointer; color: inherit; font-family: inherit; }
+.size-btns button:nth-child(1) { font-size: .8rem; }
+.size-btns button:nth-child(2) { font-size: 1rem; }
+.size-btns button:nth-child(3) { font-size: 1.25rem; }
+@media (max-width: 560px) { .band-tag { display: none; } }
